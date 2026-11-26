@@ -49,9 +49,9 @@ public class SqlVehicleRepository(AppDbContext dbContext) : IVehicleRepository
         {
             dbContext.Vehicles.Remove(exists);
             await dbContext.SaveChangesAsync();
-            return  true;
+            return true;
         }
-        return true;
+        return false;
     }
 
 }
