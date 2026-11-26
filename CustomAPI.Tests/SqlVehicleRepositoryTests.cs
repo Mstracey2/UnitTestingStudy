@@ -30,6 +30,76 @@ public class SqlVehicleRepositoryTests : IDisposable
     private AppDbContext NewContext() => new(_options);
 
     [Fact]
+    public async Task GetAsync_WhenVehicleExists_ReturnsIt()
+    {
+        // Given
+        var repo = new SqlVehicleRepository(NewContext());
+
+        // When
+        var vehicle = await repo.GetAsync(_golf.ModelNumber);
+
+        // Then
+        Assert.NotNull(vehicle);
+        Assert.Equal("Volkswagen", vehicle.Brand);
+        Assert.Equal(32000, vehicle.Price);
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenVehicleDoesNotExist_ReturnsNull()
+    {
+        // Given
+        var repo = new SqlVehicleRepository(NewContext());
+
+        // When
+        var vehicle = await repo.GetAsync(99);
+
+        // Then
+        Assert.Null(vehicle);
+    }
+
+    [Fact]
+    public async Task AddAsync_SavesVehicleToDatabase()
+    {
+        // Given
+        var repo = new SqlVehicleRepository(NewContext());
+        var focus = new VehicleModel { ModelNumber = 2, Brand = "Ford", Type = "Focus", Price = 18000 };
+
+        // When
+        var added = await repo.AddAsync(focus);
+
+        // Then
+        Assert.Same(focus, added);
+        var saved = await NewContext().Vehicles.FindAsync(2);
+        Assert.NotNull(saved);
+        Assert.Equal("Focus", saved.Type);
+    }
+
+    [Fact]
+    public async Task AddAsync_WithNull_ReturnsNullAndSavesNothing()
+    {
+        // Given
+        var repo = new SqlVehicleRepository(NewContext());
+
+        // When
+        var added = await repo.AddAsync(null!);
+
+        // Then
+        Assert.Null(added);
+        Assert.Equal(1, await NewContext().Vehicles.CountAsync());
+    }
+
+    [Fact]
+    public async Task AddAsync_WithExistingModelNumber_Throws()
+    {
+        // Given
+        var repo = new SqlVehicleRepository(NewContext());
+        var duplicate = new VehicleModel { ModelNumber = _golf.ModelNumber, Brand = "Audi", Type = "A3", Price = 30000 };
+
+        // When / Then
+        await Assert.ThrowsAsync<DbUpdateException>(() => repo.AddAsync(duplicate));
+    }
+
+    [Fact]
     public async Task DeleteAsync_WhenVehicleExists_RemovesItAndReturnsTrue()
     {
         // Given
@@ -98,5 +168,19 @@ public class SqlVehicleRepositoryTests : IDisposable
         // Then
         var only = Assert.Single(vehicles);
         Assert.Equal("Golf GTI", only.Type);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_WhenTableIsEmpty_ReturnsEmpty()
+    {
+        // Given
+        var repo = new SqlVehicleRepository(NewContext());
+        await repo.DeleteAsync(_golf.ModelNumber);
+
+        // When
+        var vehicles = await repo.GetAllAsync();
+
+        // Then
+        Assert.Empty(vehicles);
     }
 }

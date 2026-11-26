@@ -89,17 +89,51 @@ public class VehicleControllerTests
     }
 
     [Fact]
-    public async Task CreateVehicle_WithNegativePrice_ReturnsBadRequest()
+    public async Task CreateVehicle_PointsLocationAtGetVehicle()
     {
         // Given
-        var badCar = new VehicleModel { ModelNumber = 2, Brand = "Ford", Type = "Focus", Price = -500 };
+        _repo.Setup(r => r.AddAsync(_golf)).ReturnsAsync(_golf);
+
+        // When
+        var result = await _controller.AddVehicle(_golf);
+
+        // Then
+        var created = Assert.IsType<CreatedAtActionResult>(result);
+        Assert.Equal(nameof(VehiclesController.GetVehicle), created.ActionName);
+        Assert.Equal(_golf.ModelNumber, created.RouteValues!["modelNumber"]);
+    }
+
+    [Theory]
+    [InlineData(-500)]
+    [InlineData(-1)]
+    [InlineData(-0.01)]
+    public async Task CreateVehicle_WithNegativePrice_ReturnsBadRequest(decimal price)
+    {
+        // Given
+        var badCar = new VehicleModel { ModelNumber = 2, Brand = "Ford", Type = "Focus", Price = price };
 
         // When
         var result = await _controller.AddVehicle(badCar);
 
         // Then
-        Assert.IsType<BadRequestObjectResult>(result);
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Equal("Price Cannot Be Negative", badRequest.Value);
         _repo.Verify(r => r.AddAsync(It.IsAny<VehicleModel>()), Times.Never);   // nothing saved!
+    }
+
+    [Fact]
+    public async Task CreateVehicle_WithZeroPrice_IsAllowed()
+    {
+        // Given
+        var freeCar = new VehicleModel { ModelNumber = 3, Brand = "Fiat", Type = "Panda", Price = 0 };
+        _repo.Setup(r => r.AddAsync(freeCar)).ReturnsAsync(freeCar);
+
+        // When
+        var result = await _controller.AddVehicle(freeCar);
+
+        // Then
+        Assert.IsType<CreatedAtActionResult>(result);
+        _repo.Verify(r => r.AddAsync(freeCar), Times.Once);
     }
 
     [Fact]
@@ -129,6 +163,17 @@ public class VehicleControllerTests
 
         // Then
         Assert.IsType<NotFoundResult>(result);
+    }
+
+    [Fact]
+    public async Task UpdateVehicle_WithNoVehicle_ReturnsNotFoundWithoutCallingRepository()
+    {
+        // When
+        var result = await _controller.UpdateVehicle(null!, 1);
+
+        // Then
+        Assert.IsType<NotFoundResult>(result);
+        _repo.Verify(r => r.UpdateAsync(It.IsAny<VehicleModel>(), It.IsAny<int>()), Times.Never);
     }
 
     [Fact]
