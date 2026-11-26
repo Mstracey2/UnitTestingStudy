@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CustomAPI.Tests/CustomAPI.Tests.csproj" />
+  <Project Path="CustomAPI/CustomAPI.csproj" />
+</Solution>
